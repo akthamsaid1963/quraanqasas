@@ -7,6 +7,18 @@
   const labels = {draft:'مسودة',review:'قيد المراجعة',approved:'معتمد علمياً',published:'منشور'};
   const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const say = (id,msg) => { $(id).textContent = msg || ''; };
+  function parseRefs(value) {
+    const parts = value.split(/[;،]/).map(x=>x.trim()).filter(Boolean);
+    const parsed = [];
+    for (const part of parts) {
+      const m = part.match(/^(\d{1,3})\s*:\s*(\d+)\s*-\s*(\d+)$/);
+      if (!m) return null;
+      const surah_number=Number(m[1]), ayah_start=Number(m[2]), ayah_end=Number(m[3]);
+      if (surah_number<1 || surah_number>114 || ayah_start<1 || ayah_end<ayah_start) return null;
+      parsed.push({surah_number,ayah_start,ayah_end});
+    }
+    return parsed;
+  }
   function showSession(session) {
     $('loginPanel').hidden = !!session;
     $('editorPanel').hidden = !session;
@@ -55,7 +67,10 @@
     const id=$('storyId').value;
     const slug=$('slug').value.trim().toLowerCase();
     const payload={slug,category:$('cat').value,status:$('status').value,israa_excluded:true,updated_at:new Date().toISOString()};
-    if(payload.status==='published'&&!$('refs').value.trim()){alert('لا يمكن النشر قبل إدخال مراجع الآيات.');return;}
+    const refsText=$('refs').value.trim();
+    const refs=refsText ? parseRefs(refsText) : [];
+    if(refsText && !refs){alert('صيغة المراجع غير صحيحة. استخدم مثلاً: 12:1-101; 18:9-26');return;}
+    if(payload.status==='published'&&!refs.length){alert('لا يمكن النشر قبل إدخال مراجع الآيات بصيغة رقم السورة:من-إلى.');return;}
     let result;
     if(id) result=await db.from('stories').update(payload).eq('id',id).select('id').single();
     else result=await db.from('stories').insert(payload).select('id').single();
@@ -67,6 +82,13 @@
     ];
     const tr=await db.from('story_translations').upsert(translations,{onConflict:'story_id,language_code'});
     if(tr.error){alert('حُفظت القصة لكن تعذر حفظ الترجمة: '+tr.error.message);return;}
+    if (refs.length) {
+      const del=await db.from('quran_passages').delete().eq('story_id',storyId);
+      if(del.error){alert('حُفظ النص لكن تعذر تحديث مراجع الآيات: '+del.error.message);return;}
+      const passageRows=refs.map(r=>({...r,story_id:storyId}));
+      const ins=await db.from('quran_passages').insert(passageRows);
+      if(ins.error){alert('حُفظت القصة والترجمة لكن تعذر حفظ المراجع: '+ins.error.message);return;}
+    }
     $('storyForm').hidden=true; await loadStories(); alert('تم حفظ القصة في Supabase.');
   };
   document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{

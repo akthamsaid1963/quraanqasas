@@ -30,6 +30,7 @@
     const {data,error} = await db.from('stories').select('id,slug,category,status,story_translations(language_code,title,summary)').order('created_at',{ascending:false});
     if (error) { say('loginMsg','تعذر تحميل القصص: '+error.message); return; }
     rows = data || [];
+    if ($('evidenceStory')) refreshEvidenceStories();
     $('storyList').innerHTML = rows.map(s => {
       const ar = (s.story_translations||[]).find(t=>t.language_code==='ar') || {};
       const en = (s.story_translations||[]).find(t=>t.language_code==='en') || {};
@@ -91,9 +92,84 @@
     }
     $('storyForm').hidden=true; await loadStories(); alert('تم حفظ القصة في Supabase.');
   };
+
+  let sourceCatalog = [];
+  let evidenceStoryId = '';
+  const sourceKindLabels = {quran:'القرآن',hadith:'حديث',tafsir:'تفسير',history:'تاريخ',other:'أخرى'};
+  const gradeLabels = {sahih:'صحيح',hasan:'حسن',daif:'ضعيف',mawdu:'موضوع',unknown:'غير محدد'};
+  const classLabels = {quran:'قرآن',authentic_hadith:'حديث صحيح',scholarly_report:'نقل علمي',israiliyyat:'إسرائيليات',weak:'ضعيف',fabricated:'موضوع',unknown:'غير معلوم'};
+  const decisionLabels = {include:'يُدرج',exclude:'يُستبعد',mention_with_warning:'يُذكر مع تنبيه',pending:'بانتظار المراجعة'};
+  function refreshEvidenceStories() {
+    const sel=$('evidenceStory'), prior=sel.value;
+    sel.innerHTML='<option value="">اختر قصة</option>'+rows.map(s=>{
+      const ar=(s.story_translations||[]).find(t=>t.language_code==='ar')||{};
+      return '<option value="'+esc(s.id)+'">'+esc(ar.title||s.slug)+'</option>';
+    }).join('');
+    if(rows.some(s=>s.id===prior)) sel.value=prior;
+    if(!sel.value && rows.length===1) sel.value=rows[0].id;
+    if(sel.value) openEvidenceStory(sel.value);
+    else {$('evidenceWorkspace').hidden=true;}
+  }
+  async function loadSourceCatalog() {
+    const {data,error}=await db.from('sources').select('id,kind,title,author,publisher,edition,publication_year,identifier,url,notes').order('title');
+    if(error){say('sourceMsg','تعذر تحميل فهرس المصادر: '+error.message);return;}
+    sourceCatalog=data||[];
+    ['hadithSource','tafsirSource','reportSource'].forEach(id=>{
+      const sel=$(id), prior=sel.value, optional=id!=='tafsirSource';
+      sel.innerHTML=(optional?'<option value="">بدون مصدر محدد</option>':'<option value="">اختر كتاب التفسير</option>')+
+        sourceCatalog.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(sourceKindLabels[x.kind]||x.kind)+'</option>').join('');
+      if(sourceCatalog.some(x=>x.id===prior))sel.value=prior;
+    });
+    $('sourceList').innerHTML=sourceCatalog.map(x=>'<div class="evidence-item"><b>'+esc(x.title)+'</b><span>'+esc(sourceKindLabels[x.kind]||x.kind)+' · '+esc(x.author||'المؤلف غير محدد')+'</span></div>').join('')||'<p>لا توجد مصادر في الفهرس بعد.</p>';
+  }
+  async function openEvidenceStory(id) {
+    evidenceStoryId=id||''; $('evidenceWorkspace').hidden=!id;
+    if(!id)return;
+    await loadSourceCatalog();
+    const [h,t,r]=await Promise.all([
+      db.from('hadith_evidence').select('id,collection,hadith_number,book_chapter,grade,arabic_text,grading_authority,notes').eq('story_id',id).order('collection'),
+      db.from('tafsir_citations').select('id,scholar,work_title,volume,page,passage_reference,quotation_ar').eq('story_id',id).order('work_title'),
+      db.from('narrative_reports').select('id,report_text,classification,decision,rationale').eq('story_id',id).order('report_text')
+    ]);
+    const renderError=(res)=>res.error?'<p class="error">تعذر تحميل السجلات: '+esc(res.error.message)+'</p>':'';
+    $('hadithList').innerHTML=renderError(h)||(h.data||[]).map(x=>'<div class="evidence-item"><b>'+esc(x.collection)+' '+esc(x.hadith_number||'')+'</b><span>'+esc(gradeLabels[x.grade]||x.grade)+' · '+esc(x.grading_authority||'لم يحدد الحاكم')+'</span><p>'+esc(x.arabic_text||'')+'</p></div>').join('')||'<p>لا توجد أحاديث موثقة لهذه القصة.</p>';
+    $('tafsirList').innerHTML=renderError(t)||(t.data||[]).map(x=>'<div class="evidence-item"><b>'+esc(x.work_title)+' — '+esc(x.scholar)+'</b><span>'+esc(x.volume?'المجلد '+x.volume:'')+' '+esc(x.page?'· الصفحة '+x.page:'')+' '+esc(x.passage_reference||'')+'</span><p>'+esc(x.quotation_ar||'')+'</p></div>').join('')||'<p>لا توجد نقول تفسيرية موثقة لهذه القصة.</p>';
+    $('reportList').innerHTML=renderError(r)||(r.data||[]).map(x=>'<div class="evidence-item"><b>'+esc(x.report_text)+'</b><span>'+esc(classLabels[x.classification]||x.classification)+' · '+esc(decisionLabels[x.decision]||x.decision)+'</span><p>'+esc(x.rationale||'')+'</p></div>').join('')||'<p>لا توجد روايات مصنفة لهذه القصة.</p>';
+  }
+  $('evidenceStory').addEventListener('change',e=>openEvidenceStory(e.target.value));
+  $('sourceForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const payload={kind:$('sourceKind').value,title:$('sourceTitle').value.trim(),author:$('sourceAuthor').value.trim()||null,publisher:$('sourcePublisher').value.trim()||null,edition:$('sourceEdition').value.trim()||null,publication_year:$('sourceYear').value.trim()||null,identifier:$('sourceIdentifier').value.trim()||null,url:$('sourceUrl').value.trim()||null,notes:$('sourceNotes').value.trim()||null};
+    const {error}=await db.from('sources').insert(payload);
+    if(error){say('sourceMsg','تعذر إضافة المصدر: '+error.message);return;}
+    e.target.reset();say('sourceMsg','تمت إضافة المصدر إلى الفهرس.');await loadSourceCatalog();
+  });
+  $('hadithForm').addEventListener('submit',async e=>{
+    e.preventDefault();if(!evidenceStoryId){say('hadithMsg','اختر قصة أولاً.');return;}
+    const payload={story_id:evidenceStoryId,source_id:$('hadithSource').value||null,collection:$('hadithCollection').value.trim(),hadith_number:$('hadithNumber').value.trim()||null,book_chapter:$('hadithChapter').value.trim()||null,grade:$('hadithGrade').value,grading_authority:$('hadithAuthority').value.trim()||null,arabic_text:$('hadithArabic').value.trim()||null,english_translation:$('hadithEnglish').value.trim()||null,grading_reference:$('hadithGradingRef').value.trim()||null,notes:$('hadithNotes').value.trim()||null};
+    const {error}=await db.from('hadith_evidence').insert(payload);
+    if(error){say('hadithMsg','تعذر حفظ الحديث: '+error.message);return;}
+    e.target.reset();say('hadithMsg','تم حفظ توثيق الحديث.');await openEvidenceStory(evidenceStoryId);
+  });
+  $('tafsirForm').addEventListener('submit',async e=>{
+    e.preventDefault();if(!evidenceStoryId){say('tafsirMsg','اختر قصة أولاً.');return;}
+    const payload={story_id:evidenceStoryId,source_id:$('tafsirSource').value,scholar:$('tafsirScholar').value.trim(),work_title:$('tafsirWork').value.trim(),volume:$('tafsirVolume').value.trim()||null,page:$('tafsirPage').value.trim()||null,passage_reference:$('tafsirPassage').value.trim()||null,quotation_ar:$('tafsirArabic').value.trim()||null,quotation_en:$('tafsirEnglish').value.trim()||null,translator:$('tafsirTranslator').value.trim()||null};
+    const {error}=await db.from('tafsir_citations').insert(payload);
+    if(error){say('tafsirMsg','تعذر حفظ توثيق التفسير: '+error.message);return;}
+    e.target.reset();say('tafsirMsg','تم حفظ توثيق التفسير.');await openEvidenceStory(evidenceStoryId);
+  });
+  $('reportForm').addEventListener('submit',async e=>{
+    e.preventDefault();if(!evidenceStoryId){say('reportMsg','اختر قصة أولاً.');return;}
+    const payload={story_id:evidenceStoryId,report_text:$('reportText').value.trim(),classification:$('reportClass').value,decision:$('reportDecision').value,source_id:$('reportSource').value||null,rationale:$('reportRationale').value.trim()||null};
+    const {error}=await db.from('narrative_reports').insert(payload);
+    if(error){say('reportMsg','تعذر حفظ تصنيف الرواية: '+error.message);return;}
+    e.target.reset();say('reportMsg','تم حفظ تصنيف الرواية.');await openEvidenceStory(evidenceStoryId);
+  });
+
   document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
     ['stories','sources','backup'].forEach(k=>$(k+'Panel').hidden=k!==b.dataset.tab);
+    if(b.dataset.tab==='sources') refreshEvidenceStories();
   });
   $('export').onclick=async()=>{
     const {data,error}=await db.from('stories').select('*,story_translations(*),quran_passages(*)');

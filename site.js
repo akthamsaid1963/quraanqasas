@@ -22,6 +22,29 @@ function draw(){
 function section(title,items,render,empty){
  return '<section class="detail-section"><h3>'+title+'</h3>'+(items?.length?items.map(render).join(''):'<p class="empty-detail">'+empty+'</p>')+'</section>';
 }
+const quranSurahCache=new Map();
+async function loadQuranSurah(surahNumber){
+ if(quranSurahCache.has(surahNumber))return quranSurahCache.get(surahNumber);
+ const promise=fetch('https://api.alquran.cloud/v1/surah/'+surahNumber+'/editions/quran-uthmani,en.pickthall')
+  .then(r=>{if(!r.ok)throw new Error('Quran text service unavailable');return r.json()})
+  .then(j=>{if(j.code!==200||!Array.isArray(j.data))throw new Error('Invalid Quran text response');return j.data});
+ quranSurahCache.set(surahNumber,promise);
+ try{return await promise}catch(e){quranSurahCache.delete(surahNumber);throw e}
+}
+async function hydrateQuranPassages(passages){
+ await Promise.all((passages||[]).map(async p=>{
+  if(p.arabic_text&&p.translation_en)return;
+  try{
+   const editions=await loadQuranSurah(p.surah_number);
+   const ar=editions.find(x=>x.edition?.identifier==='quran-uthmani');
+   const en=editions.find(x=>x.edition?.identifier==='en.pickthall');
+   const inRange=x=>x.numberInSurah>=p.ayah_start&&x.numberInSurah<=p.ayah_end;
+   if(!p.arabic_text&&ar)p.arabic_text=ar.ayahs.filter(inRange).map(x=>x.text+' ﴿'+x.numberInSurah+'﴾').join(' ');
+   if(!p.translation_en&&en)p.translation_en=en.ayahs.filter(inRange).map(x=>x.text+' ('+x.numberInSurah+')').join(' ');
+   p.quran_text_loaded=!!p.arabic_text;
+  }catch(e){console.warn('Could not load Quran passage',p.surah_number,e)}
+ }));
+}
 async function openStory(id){
  if(!db||!detail)return;
  detail.hidden=false;detail.innerHTML='<p class="detail-loading">'+(language==='ar'?'جارٍ تحميل تفاصيل القصة...':'Loading story details...')+'</p>';
@@ -36,9 +59,10 @@ async function openStory(id){
  if(failure){detail.innerHTML='<p class="detail-error">'+(language==='ar'?'تعذر تحميل التفاصيل: ':'Could not load story details: ')+esc(failure.error.message)+'</p>';return}
  const translations=tr.data||[],t=translations.find(x=>x.language_code===language)||translations.find(x=>x.language_code==='ar')||translations[0]||{};
  const passages=qr.data||[],hadiths=hr.data||[],tafsirs=tf.data||[];
+ await hydrateQuranPassages(passages);
  const grade={sahih:language==='ar'?'صحيح':'Sahih',hasan:language==='ar'?'حسن':'Hasan',daif:language==='ar'?'ضعيف':'Daif',mawdu:language==='ar'?'موضوع':'Fabricated',unknown:language==='ar'?'غير محدد':'Unspecified'};
  detail.innerHTML='<button type="button" class="detail-close" id="closeStory">'+(language==='ar'?'إغلاق ×':'Close ×')+'</button><small class="detail-kicker">'+esc(labelCategory('prophets'))+'</small><h2>'+esc(t.title||'')+'</h2>'+(t.summary?'<p class="detail-summary">'+esc(t.summary)+'</p>':'')+(t.body?'<div class="detail-body">'+esc(t.body).replace(/\n/g,'<br>')+'</div>':'')+(t.lessons?'<section class="detail-section"><h3>'+(language==='ar'?'الدروس والعبر':'Lessons')+'</h3><p>'+esc(t.lessons).replace(/\n/g,'<br>')+'</p></section>':'')+
- section(language==='ar'?'مواضع الآيات القرآنية':'Quran passages',passages,p=>'<details class="evidence-card passage-accordion"><summary><b>'+esc((language==='ar'?'السورة ':'Surah ')+p.surah_number+' · '+(language==='ar'?'الآيات ':'Verses ')+p.ayah_start+'–'+p.ayah_end)+'</b><span class="passage-toggle">'+(language==='ar'?'عرض نص الآيات والترجمة':'Show verses and translation')+'</span></summary><div class="passage-content"><div class="passage-ar" dir="rtl" lang="ar"><h4>النص القرآني</h4>'+(p.arabic_text?'<p>'+esc(p.arabic_text)+'</p>':'<p class="passage-missing">لم يُضف النص العربي لهذا الموضع بعد.</p>')+'</div><div class="passage-en" dir="ltr" lang="en"><h4>English translation</h4>'+(p.translation_en?'<p>'+esc(p.translation_en)+'</p>':'<p class="passage-missing">The English translation has not been added yet.</p>')+'</div></div></details>',language==='ar'?'لا توجد مواضع آيات مسجلة.':'No Quran passages recorded.')+
+ section(language==='ar'?'مواضع الآيات القرآنية':'Quran passages',passages,p=>'<details class="evidence-card passage-accordion"><summary><b>'+esc((language==='ar'?'السورة ':'Surah ')+p.surah_number+' · '+(language==='ar'?'الآيات ':'Verses ')+p.ayah_start+'–'+p.ayah_end)+'</b><span class="passage-toggle">'+(language==='ar'?'عرض نص الآيات والترجمة':'Show verses and translation')+'</span></summary><div class="passage-content"><div class="passage-ar" dir="rtl" lang="ar"><h4>النص القرآني</h4>'+(p.arabic_text?'<p>'+esc(p.arabic_text)+'</p>':'<p class="passage-missing">تعذر تحميل النص الآن. يرجى إعادة المحاولة لاحقًا.</p>')+'</div><div class="passage-en" dir="ltr" lang="en"><h4>English translation</h4>'+(p.translation_en?'<p>'+esc(p.translation_en)+'</p>':'<p class="passage-missing">The English translation could not be loaded. Please try again later.</p>')+'</div></div></details>',language==='ar'?'لا توجد مواضع آيات مسجلة.':'No Quran passages recorded.')+
  section(language==='ar'?'الأحاديث المرتبطة بالقصة':'Related hadith',hadiths,h=>'<article class="evidence-card"><b>'+esc(h.collection)+' · '+esc(h.hadith_number||'')+'</b><small>'+esc(grade[h.grade]||h.grade)+' · '+esc(h.grading_authority||'')+'</small>'+(h.book_chapter?'<p>'+esc(h.book_chapter)+'</p>':'')+(h.arabic_text?'<p>'+esc(h.arabic_text)+'</p>':'')+(language==='en'&&h.english_translation?'<p>'+esc(h.english_translation)+'</p>':'')+(h.grading_reference?'<small>'+esc(h.grading_reference)+'</small>':'')+'</article>',language==='ar'?'لا توجد أحاديث موثقة لهذه القصة.':'No hadith records for this story.')+
  section(language==='ar'?'نقول التفسير المرتبطة بالقصة':'Related tafsir citations',tafsirs,x=>'<article class="evidence-card"><b>'+esc(x.work_title)+' — '+esc(x.scholar)+'</b><small>'+esc([x.volume&&((language==='ar'?'المجلد ':'Vol. ')+x.volume),x.page&&((language==='ar'?'الصفحة ':'p. ')+x.page),x.passage_reference].filter(Boolean).join(' · '))+'</small>'+(x.quotation_ar?'<p>'+esc(x.quotation_ar)+'</p>':'')+(language==='en'&&x.quotation_en?'<p>'+esc(x.quotation_en)+'</p>':'')+'</article>',language==='ar'?'لا توجد نقول تفسيرية مسجلة.':'No tafsir citations recorded.');
  document.getElementById('closeStory').addEventListener('click',()=>{detail.hidden=true;detail.innerHTML='';document.getElementById('stories').scrollIntoView({behavior:'smooth'})});

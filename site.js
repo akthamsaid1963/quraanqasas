@@ -10,7 +10,51 @@ const seedStories=[
 {id:"cave",category:"other",title_ar:"أصحاب الكهف",title_en:"People of the Cave",summary_ar:"فتية آمنوا بربهم فآواهم الله إلى الكهف، وضرب بقصتهم مثلاً في الثبات.",summary_en:"Young believers took refuge in a cave; their story is a sign of steadfast faith.",quran_refs:"الكهف 9–26"},
 {id:"maryam",category:"other",title_ar:"مريم عليها السلام",title_en:"Mary",summary_ar:"نشأة مريم واصطفاؤها وبشارة الملائكة لها وما واجهته عند ولادة عيسى.",summary_en:"Mary's upbringing, being chosen, the angels' glad tidings, and her trial at Jesus' birth.",quran_refs:"آل عمران 35–47؛ مريم 16–36؛ التحريم 12"}
 ];
-const cards=document.getElementById('cards'),search=document.getElementById('search'),category=document.getElementById('category');let language='ar',liveStories=null;
-function draw(){const q=search.value.trim().toLowerCase(),cat=category.value;const data=(liveStories||seedStories).filter(s=>(cat==='all'||s.category===cat)&&(!q||[s.title_ar,s.title_en,s.summary_ar,s.summary_en,s.quran_refs].join(' ').toLowerCase().includes(q)));cards.innerHTML=data.map(s=>'<article class="card"><small>'+s.category.toUpperCase()+'</small><h3>'+(language==='ar'?s.title_ar:s.title_en)+'</h3><p>'+(language==='ar'?s.summary_ar:s.summary_en)+'</p><div class="refs">'+(s.quran_refs||'')+'</div></article>').join('')||'<p>لا توجد نتائج مطابقة.</p>'}
-async function loadPublished(){try{const cfg=window.SUPABASE_CONFIG;if(!cfg||!window.supabase)return;const db=window.supabase.createClient(cfg.url,cfg.anonKey);const {data,error}=await db.from('stories').select('id,slug,category,story_translations(language_code,title,summary),quran_passages(surah_number,ayah_start,ayah_end)').eq('status','published');if(error)throw error;liveStories=(data||[]).map(s=>{const ar=(s.story_translations||[]).find(t=>t.language_code==='ar')||{},en=(s.story_translations||[]).find(t=>t.language_code==='en')||{};return{id:s.id,category:s.category==='prophet'?'prophets':s.category==='nation'?'nations':'other',title_ar:ar.title||s.slug,title_en:en.title||s.slug,summary_ar:ar.summary||'',summary_en:en.summary||'',quran_refs:(s.quran_passages||[]).map(p=>p.surah_number+':'+p.ayah_start+'-'+p.ayah_end).join('؛ ')}});draw()}catch(e){console.warn('Supabase public stories unavailable; showing starter catalogue.',e)}}
-search.addEventListener('input',draw);category.addEventListener('change',draw);document.getElementById('lang').addEventListener('click',()=>{language=language==='ar'?'en':'ar';document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.getElementById('lang').textContent=language==='ar'?'EN':'عربي';document.querySelectorAll('[data-ar][data-en]').forEach(e=>e.textContent=e.dataset[language]);search.placeholder=search.dataset[language+'Placeholder'];[...category.options].forEach(o=>{if(o.dataset[language])o.textContent=o.dataset[language]});draw()});draw();loadPublished();
+const cards=document.getElementById('cards'),search=document.getElementById('search'),category=document.getElementById('category'),detail=document.getElementById('storyDetail');
+let language='ar',liveStories=null,db=null;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function labelCategory(c){return c==='prophets'?(language==='ar'?'الأنبياء':'Prophets'):c==='nations'?(language==='ar'?'الأمم':'Nations'):(language==='ar'?'قصص أخرى':'Other stories')}
+function draw(){
+ const q=search.value.trim().toLowerCase(),cat=category.value;
+ const data=(liveStories||seedStories).filter(s=>(cat==='all'||s.category===cat)&&(!q||[s.title_ar,s.title_en,s.summary_ar,s.summary_en,s.quran_refs].join(' ').toLowerCase().includes(q)));
+ cards.innerHTML=data.map(s=>'<article class="card"'+(s.id&&s.id.length>20?' data-story-id="'+esc(s.id)+'" tabindex="0" role="button" aria-label="'+esc(language==='ar'?s.title_ar:s.title_en)+'"':'')+'><small>'+esc(labelCategory(s.category).toUpperCase())+'</small><h3>'+esc(language==='ar'?s.title_ar:s.title_en)+'</h3><p>'+esc(language==='ar'?s.summary_ar:s.summary_en)+'</p><div class="refs">'+esc(s.quran_refs||'')+'</div>'+(s.id&&s.id.length>20?'<span class="open-hint">'+(language==='ar'?'اضغط لقراءة التفاصيل ←':'Open story details →')+'</span>':'')+'</article>').join('')||'<p>لا توجد نتائج مطابقة.</p>';
+}
+function section(title,items,render,empty){
+ return '<section class="detail-section"><h3>'+title+'</h3>'+(items?.length?items.map(render).join(''):'<p class="empty-detail">'+empty+'</p>')+'</section>';
+}
+async function openStory(id){
+ if(!db||!detail)return;
+ detail.hidden=false;detail.innerHTML='<p class="detail-loading">'+(language==='ar'?'جارٍ تحميل تفاصيل القصة...':'Loading story details...')+'</p>';
+ detail.scrollIntoView({behavior:'smooth',block:'start'});
+ const [tr,qr,hr,tf]=await Promise.all([
+  db.from('story_translations').select('language_code,title,summary,body,lessons').eq('story_id',id),
+  db.from('quran_passages').select('surah_number,ayah_start,ayah_end,arabic_text,translation_en').eq('story_id',id).order('surah_number').order('ayah_start'),
+  db.from('hadith_evidence').select('collection,hadith_number,book_chapter,arabic_text,english_translation,grade,grading_authority,grading_reference').eq('story_id',id).order('collection'),
+  db.from('tafsir_citations').select('scholar,work_title,volume,page,passage_reference,quotation_ar,quotation_en').eq('story_id',id).order('work_title')
+ ]);
+ const failure=[tr,qr,hr,tf].find(x=>x.error);
+ if(failure){detail.innerHTML='<p class="detail-error">'+(language==='ar'?'تعذر تحميل التفاصيل: ':'Could not load story details: ')+esc(failure.error.message)+'</p>';return}
+ const translations=tr.data||[],t=translations.find(x=>x.language_code===language)||translations.find(x=>x.language_code==='ar')||translations[0]||{};
+ const passages=qr.data||[],hadiths=hr.data||[],tafsirs=tf.data||[];
+ const grade={sahih:language==='ar'?'صحيح':'Sahih',hasan:language==='ar'?'حسن':'Hasan',daif:language==='ar'?'ضعيف':'Daif',mawdu:language==='ar'?'موضوع':'Fabricated',unknown:language==='ar'?'غير محدد':'Unspecified'};
+ detail.innerHTML='<button type="button" class="detail-close" id="closeStory">'+(language==='ar'?'إغلاق ×':'Close ×')+'</button><small class="detail-kicker">'+esc(labelCategory('prophets'))+'</small><h2>'+esc(t.title||'')+'</h2>'+(t.summary?'<p class="detail-summary">'+esc(t.summary)+'</p>':'')+(t.body?'<div class="detail-body">'+esc(t.body).replace(/\n/g,'<br>')+'</div>':'')+(t.lessons?'<section class="detail-section"><h3>'+(language==='ar'?'الدروس والعبر':'Lessons')+'</h3><p>'+esc(t.lessons).replace(/\n/g,'<br>')+'</p></section>':'')+
+ section(language==='ar'?'مواضع الآيات القرآنية':'Quran passages',passages,p=>'<article class="evidence-card"><b>'+esc((language==='ar'?'السورة ':'Surah ')+p.surah_number+' · '+(language==='ar'?'الآيات ':'Verses ')+p.ayah_start+'–'+p.ayah_end)+'</b>'+(p.arabic_text?'<p>'+esc(p.arabic_text)+'</p>':'')+(language==='en'&&p.translation_en?'<p>'+esc(p.translation_en)+'</p>':'')+'</article>',language==='ar'?'لا توجد مواضع آيات مسجلة.':'No Quran passages recorded.')+
+ section(language==='ar'?'الأحاديث المرتبطة بالقصة':'Related hadith',hadiths,h=>'<article class="evidence-card"><b>'+esc(h.collection)+' · '+esc(h.hadith_number||'')+'</b><small>'+esc(grade[h.grade]||h.grade)+' · '+esc(h.grading_authority||'')+'</small>'+(h.book_chapter?'<p>'+esc(h.book_chapter)+'</p>':'')+(h.arabic_text?'<p>'+esc(h.arabic_text)+'</p>':'')+(language==='en'&&h.english_translation?'<p>'+esc(h.english_translation)+'</p>':'')+(h.grading_reference?'<small>'+esc(h.grading_reference)+'</small>':'')+'</article>',language==='ar'?'لا توجد أحاديث موثقة لهذه القصة.':'No hadith records for this story.')+
+ section(language==='ar'?'نقول التفسير المرتبطة بالقصة':'Related tafsir citations',tafsirs,x=>'<article class="evidence-card"><b>'+esc(x.work_title)+' — '+esc(x.scholar)+'</b><small>'+esc([x.volume&&((language==='ar'?'المجلد ':'Vol. ')+x.volume),x.page&&((language==='ar'?'الصفحة ':'p. ')+x.page),x.passage_reference].filter(Boolean).join(' · '))+'</small>'+(x.quotation_ar?'<p>'+esc(x.quotation_ar)+'</p>':'')+(language==='en'&&x.quotation_en?'<p>'+esc(x.quotation_en)+'</p>':'')+'</article>',language==='ar'?'لا توجد نقول تفسيرية مسجلة.':'No tafsir citations recorded.');
+ document.getElementById('closeStory').addEventListener('click',()=>{detail.hidden=true;detail.innerHTML='';document.getElementById('stories').scrollIntoView({behavior:'smooth'})});
+}
+cards.addEventListener('click',e=>{const card=e.target.closest('[data-story-id]');if(card)openStory(card.dataset.storyId)});
+cards.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-story-id]')){e.preventDefault();openStory(e.target.dataset.storyId)}});
+async function loadPublished(){
+ try{
+  const cfg=window.SUPABASE_CONFIG;if(!cfg||!window.supabase)return;
+  db=window.supabase.createClient(cfg.url,cfg.anonKey);
+  const {data,error}=await db.from('stories').select('id,slug,category,story_translations(language_code,title,summary),quran_passages(surah_number,ayah_start,ayah_end)').eq('status','published');
+  if(error)throw error;
+  liveStories=(data||[]).map(s=>{const ar=(s.story_translations||[]).find(t=>t.language_code==='ar')||{},en=(s.story_translations||[]).find(t=>t.language_code==='en')||{};return{id:s.id,slug:s.slug,category:s.category==='prophet'?'prophets':s.category==='nation'?'nations':'other',title_ar:ar.title||s.slug,title_en:en.title||s.slug,summary_ar:ar.summary||'',summary_en:en.summary||'',quran_refs:(s.quran_passages||[]).map(p=>p.surah_number+':'+p.ayah_start+'-'+p.ayah_end).join('؛ ')}});
+  draw();
+ }catch(e){console.warn('Supabase public stories unavailable; showing starter catalogue.',e)}
+}
+search.addEventListener('input',draw);category.addEventListener('change',draw);
+document.getElementById('lang').addEventListener('click',()=>{language=language==='ar'?'en':'ar';document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.getElementById('lang').textContent=language==='ar'?'EN':'عربي';document.querySelectorAll('[data-ar][data-en]').forEach(e=>e.textContent=e.dataset[language]);search.placeholder=search.dataset[language+'Placeholder'];[...category.options].forEach(o=>{if(o.dataset[language])o.textContent=o.dataset[language]});draw();if(!detail.hidden)detail.innerHTML='<p class="empty-detail">'+(language==='ar'?'أعد اختيار القصة لعرض التفاصيل باللغة الجديدة.':'Select the story again to view it in the new language.')+'</p>'});
+draw();loadPublished();

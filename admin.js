@@ -1,3 +1,84 @@
-const KEY='quraanqasas_admin_data';const seed=()=>[{id:'adam',category:'prophets',title_ar:'آدم عليه السلام',title_en:'Adam',summary_ar:'خلق الله آدم وعلّمه وأسكنه الجنة، ثم كانت قصة الهبوط والتوبة بداية ابتلاء الإنسان في الأرض.',summary_en:'Allah created Adam, taught him and placed him in the Garden.',quran_refs:'البقرة 30–39؛ الأعراف 11–27؛ طه 115–123',status:'review',review_notes:'استكمال النص القرآني والتحقق من جميع المراجع قبل الاعتماد.'},{id:'nuh',category:'prophets',title_ar:'نوح عليه السلام',title_en:'Noah',summary_ar:'دعا نوح قومه إلى توحيد الله وصبر على دعوتهم.',summary_en:'Noah called his people to worship Allah alone.',quran_refs:'هود 25–49؛ نوح 1–28',status:'review',review_notes:''},{id:'ibrahim',category:'prophets',title_ar:'إبراهيم عليه السلام',title_en:'Abraham',summary_ar:'دعوة إبراهيم إلى التوحيد وابتلاءاته وبناء الكعبة مع إسماعيل.',summary_en:'Abraham called to monotheism and raised the Kaaba with Ishmael.',quran_refs:'الأنعام 74–83؛ البقرة 124–129',status:'review',review_notes:''},{id:'yusuf',category:'prophets',title_ar:'يوسف عليه السلام',title_en:'Joseph',summary_ar:'قصة الرؤيا والمحنة والعفة والتمكين في سورة يوسف.',summary_en:'The story of the dream, trials, integrity and eventual authority.',quran_refs:'يوسف 1–101',status:'review',review_notes:''},{id:'musa',category:'prophets',title_ar:'موسى عليه السلام',title_en:'Moses',summary_ar:'رسالة موسى إلى فرعون وخروج بني إسرائيل ومواقفه مع قومه.',summary_en:'Moses’ mission to Pharaoh, the Exodus and his people.',quran_refs:'طه 9–98؛ القصص 3–46',status:'review',review_notes:''},{id:'cave',category:'other',title_ar:'أصحاب الكهف',title_en:'People of the Cave',summary_ar:'فتية آمنوا بربهم فضرب الله بقصتهم مثلاً في الثبات.',summary_en:'Young believers whose story is a sign of steadfast faith.',quran_refs:'الكهف 9–26',status:'review',review_notes:''}];let data=load();function load(){try{return JSON.parse(localStorage.getItem(KEY))||seed()}catch{return seed()}}function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem('quranqasas_public_cache',JSON.stringify(data.filter(x=>x.status==='published')));render()}const $=id=>document.getElementById(id);const labels={draft:'مسودة',review:'قيد المراجعة',approved:'معتمد علمياً',published:'منشور'};function render(){ $('storyList').innerHTML=data.map(s=>'<div class="story-row"><div><b>'+esc(s.title_ar)+'</b><small>'+esc(s.title_en)+' · '+esc(s.quran_refs||'لم تُضف مراجع بعد')+'</small></div><div><span class="status '+s.status+'">'+labels[s.status]+'</span> <button data-edit="'+s.id+'">تحرير</button></div></div>').join('');document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>edit(b.dataset.edit))}function esc(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function edit(id){const s=data.find(x=>x.id===id)||{id:'',category:'prophets',status:'draft'};$('storyForm').hidden=false;$('formTitle').textContent=id?'تحرير قصة':'قصة جديدة';$('storyId').value=s.id;$('titleAr').value=s.title_ar||'';$('titleEn').value=s.title_en||'';$('cat').value=s.category||'prophets';$('status').value=s.status||'draft';$('summaryAr').value=s.summary_ar||'';$('summaryEn').value=s.summary_en||'';$('refs').value=s.quran_refs||'';$('reviewNotes').value=s.review_notes||'';$('storyForm').scrollIntoView({behavior:'smooth'})}
-$('newStory').onclick=()=>edit('');$('cancel').onclick=()=>$('storyForm').hidden=true;$('storyForm').onsubmit=e=>{e.preventDefault();const id=$('storyId').value||'story-'+Date.now();const old=data.find(x=>x.id===id)||{};const item={...old,id,category:$('cat').value,title_ar:$('titleAr').value,title_en:$('titleEn').value,summary_ar:$('summaryAr').value,summary_en:$('summaryEn').value,quran_refs:$('refs').value,review_notes:$('reviewNotes').value,status:$('status').value,updated_at:new Date().toISOString()};if(item.status==='published'&&!item.quran_refs.trim()){alert('لا يمكن النشر قبل إدخال مراجع الآيات.');return}if(old.id)data=data.map(x=>x.id===id?item:x);else data.push(item);save();$('storyForm').hidden=true};
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');['stories','sources','backup'].forEach(k=>$(k+'Panel').hidden=k!==b.dataset.tab)});$('export').onclick=()=>{const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),stories:data},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='quraanqasas-backup.json';a.click();URL.revokeObjectURL(a.href)};$('import').onchange=async e=>{try{const obj=JSON.parse(await e.target.files[0].text());if(!Array.isArray(obj.stories))throw Error('invalid');data=obj.stories;save();$('backupMsg').textContent='تم استيراد البيانات.'}catch{$('backupMsg').textContent='تعذر استيراد الملف: تنسيق JSON غير صحيح.'}};render();
+(() => {
+  const cfg = window.SUPABASE_CONFIG;
+  if (!cfg || !window.supabase) { alert('تعذر تحميل إعدادات Supabase.'); return; }
+  const db = window.supabase.createClient(cfg.url, cfg.anonKey);
+  const $ = id => document.getElementById(id);
+  let rows = [];
+  const labels = {draft:'مسودة',review:'قيد المراجعة',approved:'معتمد علمياً',published:'منشور'};
+  const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const say = (id,msg) => { $(id).textContent = msg || ''; };
+  function showSession(session) {
+    $('loginPanel').hidden = !!session;
+    $('editorPanel').hidden = !session;
+    $('logoutBtn').hidden = !session;
+    $('authState').textContent = session ? (session.user.email || 'محرر مسجل') : 'غير مسجل الدخول';
+    if (session) loadStories();
+  }
+  async function loadStories() {
+    const {data,error} = await db.from('stories').select('id,slug,category,status,story_translations(language_code,title,summary)').order('created_at',{ascending:false});
+    if (error) { say('loginMsg','تعذر تحميل القصص: '+error.message); return; }
+    rows = data || [];
+    $('storyList').innerHTML = rows.map(s => {
+      const ar = (s.story_translations||[]).find(t=>t.language_code==='ar') || {};
+      const en = (s.story_translations||[]).find(t=>t.language_code==='en') || {};
+      return '<div class="story-row"><div><b>'+esc(ar.title || s.slug)+'</b><small>'+esc(en.title || '')+' · '+esc(s.slug)+'</small></div><div><span class="status '+esc(s.status)+'">'+labels[s.status]+'</span> <button data-edit="'+s.id+'">تحرير</button></div></div>';
+    }).join('') || '<p>لا توجد قصص في قاعدة البيانات بعد.</p>';
+    document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>edit(b.dataset.edit));
+  }
+  async function edit(id) {
+    let s = rows.find(x=>x.id===id);
+    const ar = (s?.story_translations||[]).find(t=>t.language_code==='ar') || {};
+    const en = (s?.story_translations||[]).find(t=>t.language_code==='en') || {};
+    $('storyForm').hidden=false; $('formTitle').textContent=id?'تحرير قصة':'قصة جديدة';
+    $('storyId').value=s?.id||''; $('slug').value=s?.slug||'';
+    $('titleAr').value=ar.title||''; $('titleEn').value=en.title||'';
+    $('cat').value=s?.category||'prophet'; $('status').value=s?.status||'draft';
+    $('summaryAr').value=ar.summary||''; $('summaryEn').value=en.summary||'';
+    $('refs').value=''; $('reviewNotes').value='';
+    if (s) {
+      const {data:p} = await db.from('quran_passages').select('surah_number,ayah_start,ayah_end').eq('story_id',s.id);
+      if (p?.length) $('refs').value=p.map(x=>x.surah_number+':'+x.ayah_start+'-'+x.ayah_end).join('، ');
+    }
+    $('storyForm').scrollIntoView({behavior:'smooth'});
+  }
+  $('loginForm').addEventListener('submit',async e=>{
+    e.preventDefault(); say('loginMsg','جارٍ تسجيل الدخول...');
+    const {data,error}=await db.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});
+    if(error){say('loginMsg','فشل تسجيل الدخول: '+error.message);return;}
+    showSession(data.session);
+  });
+  $('logoutBtn').onclick=async()=>{await db.auth.signOut();showSession(null)};
+  $('newStory').onclick=()=>edit('');
+  $('cancel').onclick=()=>$('storyForm').hidden=true;
+  $('storyForm').onsubmit=async e=>{
+    e.preventDefault();
+    const id=$('storyId').value;
+    const slug=$('slug').value.trim().toLowerCase();
+    const payload={slug,category:$('cat').value,status:$('status').value,israa_excluded:true,updated_at:new Date().toISOString()};
+    if(payload.status==='published'&&!$('refs').value.trim()){alert('لا يمكن النشر قبل إدخال مراجع الآيات.');return;}
+    let result;
+    if(id) result=await db.from('stories').update(payload).eq('id',id).select('id').single();
+    else result=await db.from('stories').insert(payload).select('id').single();
+    if(result.error){alert('تعذر حفظ القصة: '+result.error.message);return;}
+    const storyId=result.data.id;
+    const translations=[
+      {story_id:storyId,language_code:'ar',title:$('titleAr').value.trim(),summary:$('summaryAr').value.trim()},
+      {story_id:storyId,language_code:'en',title:$('titleEn').value.trim(),summary:$('summaryEn').value.trim()}
+    ];
+    const tr=await db.from('story_translations').upsert(translations,{onConflict:'story_id,language_code'});
+    if(tr.error){alert('حُفظت القصة لكن تعذر حفظ الترجمة: '+tr.error.message);return;}
+    $('storyForm').hidden=true; await loadStories(); alert('تم حفظ القصة في Supabase.');
+  };
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+    ['stories','sources','backup'].forEach(k=>$(k+'Panel').hidden=k!==b.dataset.tab);
+  });
+  $('export').onclick=async()=>{
+    const {data,error}=await db.from('stories').select('*,story_translations(*),quran_passages(*)');
+    if(error){say('backupMsg','تعذر التصدير: '+error.message);return;}
+    const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),stories:data},null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='quraanqasas-backup.json';a.click();URL.revokeObjectURL(a.href);
+  };
+  db.auth.getSession().then(({data})=>showSession(data.session));
+  db.auth.onAuthStateChange((_event,session)=>showSession(session));
+})();

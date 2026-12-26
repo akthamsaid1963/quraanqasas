@@ -10,7 +10,57 @@
 <div id="editorPanel" hidden>
 <div id="storiesPanel"><div class="bar"><h2>القصص القرآنية</h2><button class="primary" id="newStory">＋ قصة جديدة</button></div><div id="storyList" class="story-list"></div>
 <form id="storyForm" hidden><h3 id="formTitle">تحرير قصة</h3><input type="hidden" id="storyId"><div class="fields"><label>العنوان بالعربية<input id="titleAr" required></label><label>العنوان بالإنجليزية<input id="titleEn" required></label><label>المعرّف اللطيف (slug)<input id="slug" required placeholder="story-name"></label><label>التصنيف<select id="cat"><option value="prophet">الأنبياء</option><option value="nation">الأمم</option><option value="other">قصص أخرى</option></select></label><label>حالة المحتوى<select id="status"><option value="draft">مسودة</option><option value="review">قيد المراجعة</option><option value="approved">معتمد علمياً</option><option value="published">منشور</option></select></label><label class="wide">ملخص بالعربية<textarea id="summaryAr" rows="3"></textarea></label><label class="wide">Summary in English<textarea id="summaryEn" rows="3"></textarea></label><label class="wide">مواضع الآيات (السورة وأرقام الآيات)<input id="refs" placeholder="12:1-101; 18:9-26 (رقم السورة: الآيات)"></label><label class="wide">ملاحظات المراجع العلمي<textarea id="reviewNotes" rows="2"></textarea></label></div><div class="actions"><button type="submit" class="primary">حفظ القصة في قاعدة البيانات</button><button type="button" id="cancel">إلغاء</button></div></form></div>
-<div id="sourcesPanel" hidden><h2>سياسة التوثيق</h2><p>لا تنتقل القصة إلى «معتمد علمياً» أو «منشور» إلا بعد مراجعة الآيات، وتخريج الأحاديث، وتوثيق النقول، وفحص الروايات من الإسرائيليات.</p><ul><li>القرآن: السورة، رقم الآية، النص مضبوطاً من مصدر موثوق.</li><li>الحديث: المصدر، الكتاب/الباب أو الرقم، اللفظ، الحكم على الإسناد.</li><li>التفسير: اسم العالم، الكتاب، المحقق/الطبعة، الجزء والصفحة.</li><li>الرواية: تصنيفها وسبب استبعادها أو قبولها.</li></ul></div>
+<div id="sourcesPanel" hidden>
+<h2>المصادر والتوثيق المرتبط بكل قصة</h2>
+<p>اختر قصة لإدارة مراجعها وأحاديثها ونقول التفسير والروايات المرتبطة بها. أضف بيانات المصدر إلى الفهرس أولاً، ثم اربطه بالدليل المناسب.</p>
+<div class="fields">
+<label class="wide">القصة المختارة لإدارة توثيقها<select id="evidenceStory"><option value="">اختر قصة</option></select></label>
+</div>
+<div id="evidenceWorkspace" hidden>
+<div class="evidence-section"><h3>فهرس المصادر</h3>
+<form id="sourceForm"><div class="fields">
+<label>نوع المصدر<select id="sourceKind"><option value="quran">القرآن</option><option value="hadith">حديث</option><option value="tafsir">تفسير</option><option value="history">تاريخ</option><option value="other">أخرى</option></select></label>
+<label>عنوان المصدر / الكتاب<input id="sourceTitle" required></label>
+<label>المؤلف<input id="sourceAuthor"></label><label>الناشر<input id="sourcePublisher"></label>
+<label>الطبعة / المحقق<input id="sourceEdition"></label><label>سنة النشر<input id="sourceYear"></label>
+<label>معرّف أو رقم مرجعي<input id="sourceIdentifier"></label><label>رابط المصدر<input id="sourceUrl" type="url"></label>
+<label class="wide">ملاحظات المصدر<textarea id="sourceNotes" rows="2"></textarea></label>
+</div><div class="actions"><button class="primary" type="submit">إضافة المصدر إلى الفهرس</button></div><p id="sourceMsg" role="status"></p></form>
+<div id="sourceList" class="evidence-list"></div></div>
+<div class="evidence-section"><h3>توثيق حديث مرتبط بالقصة</h3>
+<form id="hadithForm"><div class="fields">
+<label>المصدر من الفهرس<select id="hadithSource"><option value="">بدون مصدر محدد</option></select></label>
+<label>اسم مجموعة الحديث / الكتاب<input id="hadithCollection" required></label>
+<label>رقم الحديث<input id="hadithNumber"></label><label>الكتاب أو الباب<input id="hadithChapter"></label>
+<label>درجة الحديث<select id="hadithGrade"><option value="unknown">غير محدد</option><option value="sahih">صحيح</option><option value="hasan">حسن</option><option value="daif">ضعيف</option><option value="mawdu">موضوع</option></select></label>
+<label>العالم أو الجهة التي حكمت<input id="hadithAuthority"></label>
+<label class="wide">نص الحديث بالعربية<textarea id="hadithArabic" rows="3"></textarea></label>
+<label class="wide">الترجمة الإنجليزية<textarea id="hadithEnglish" rows="2"></textarea></label>
+<label class="wide">مرجع التخريج / بيانات الحكم<input id="hadithGradingRef"></label>
+<label class="wide">ملاحظات<textarea id="hadithNotes" rows="2"></textarea></label>
+</div><div class="actions"><button class="primary" type="submit">حفظ توثيق الحديث</button></div><p id="hadithMsg" role="status"></p></form>
+<div id="hadithList" class="evidence-list"></div></div>
+<div class="evidence-section"><h3>نقول التفسير المرتبطة بالقصة</h3>
+<form id="tafsirForm"><div class="fields">
+<label class="wide">المصدر من الفهرس<select id="tafsirSource" required><option value="">اختر كتاب التفسير</option></select></label>
+<label>اسم العالم<input id="tafsirScholar" required></label><label>عنوان الكتاب<input id="tafsirWork" required></label>
+<label>المجلد<input id="tafsirVolume"></label><label>الصفحة<input id="tafsirPage"></label>
+<label class="wide">موضع الاستشهاد (السورة والآيات / المسألة)<input id="tafsirPassage"></label>
+<label class="wide">النقل بالعربية<textarea id="tafsirArabic" rows="3"></textarea></label>
+<label class="wide">الترجمة الإنجليزية<textarea id="tafsirEnglish" rows="2"></textarea></label>
+<label class="wide">المترجم<input id="tafsirTranslator"></label>
+</div><div class="actions"><button class="primary" type="submit">حفظ توثيق التفسير</button></div><p id="tafsirMsg" role="status"></p></form>
+<div id="tafsirList" class="evidence-list"></div></div>
+<div class="evidence-section"><h3>تصنيف الروايات والمواد المنقولة</h3>
+<form id="reportForm"><div class="fields">
+<label class="wide">نص الرواية أو ملخصها<input id="reportText" required></label>
+<label>التصنيف<select id="reportClass"><option value="quran">قرآن</option><option value="authentic_hadith">حديث صحيح</option><option value="scholarly_report">نقل علمي</option><option value="israiliyyat">إسرائيليات</option><option value="weak">ضعيف</option><option value="fabricated">موضوع</option><option value="unknown">غير معلوم</option></select></label>
+<label>قرار المراجعة<select id="reportDecision"><option value="pending">بانتظار المراجعة</option><option value="include">يُدرج</option><option value="exclude">يُستبعد</option><option value="mention_with_warning">يُذكر مع تنبيه</option></select></label>
+<label class="wide">المصدر من الفهرس<select id="reportSource"><option value="">بدون مصدر محدد</option></select></label>
+<label class="wide">تعليل القرار<textarea id="reportRationale" rows="3"></textarea></label>
+</div><div class="actions"><button class="primary" type="submit">حفظ تصنيف الرواية</button></div><p id="reportMsg" role="status"></p></form>
+<div id="reportList" class="evidence-list"></div></div>
+</div></div>
 <div id="backupPanel" hidden><h2>النسخ الاحتياطي</h2><p>صدّر القصص المسجلة في قاعدة البيانات إلى ملف JSON.</p><button class="primary" id="export">تصدير البيانات JSON</button><p id="backupMsg"></p></div>
 </div></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase/config.js"></script><script src="admin.js"></script>

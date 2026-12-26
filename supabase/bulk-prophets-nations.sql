@@ -45,7 +45,7 @@ with seed(slug, category, title_ar, title_en, summary_ar, summary_en) as (
  ('nation-of-elephant','nation','أصحاب الفيل','The People of the Elephant','تذكر سورة الفيل كيف أبطل الله كيد أصحاب الفيل وأرسل عليهم طيراً أبابيل.','Surah al-Fil recounts how Allah thwarted the People of the Elephant and sent birds in flocks against them.')
 )
 insert into public.stories(slug,category,status,israa_excluded)
-select slug,category,'draft',true from seed
+select slug,category::public.story_category,'draft',true from seed
 on conflict(slug) do nothing;
 
 with seed(slug, title_ar, title_en, summary_ar, summary_en) as (

@@ -3,7 +3,8 @@
 Static bilingual site prepared for GitHub Pages, with a Supabase PostgreSQL schema and a local editorial dashboard.
 
 ## Files
-- `index.html`, `site.css`, `site.js`: public Arabic/English site.
+- `index.html`, `site.css`, `site.js`: public Arabic/English site with illustrated story cards, curated discovery paths, story covers, and related-story navigation.
+- `assets/stories/*.svg`: original, non-figurative landscape illustrations created for this project. They intentionally do not depict prophets or companions. The site uses approved `media_assets` records when available and falls back to these local illustrations.
 - `admin.html`, `admin.css`, `admin.js`: local editorial dashboard with JSON backup/import.
 - `supabase/schema.sql`: relational database schema, editorial workflow and Row Level Security policies.
 - `supabase/config.example.js`: safe browser config template (anon key only).

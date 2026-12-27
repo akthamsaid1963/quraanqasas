@@ -25,13 +25,14 @@ function section(title,items,render,empty){
 }
 function renderNarrative(value,className){
  if(!value)return '';
- const lines=String(value).split(/\r?\n/),out=[];let paragraph=[],list=[];
+ const lines=String(value).split(/\r?\n/),out=[];let paragraph=[],list=[],listType='';
  const inline=s=>esc(s).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
  const flushP=()=>{if(paragraph.length){out.push('<p>'+inline(paragraph.join(' '))+'</p>');paragraph=[]}};
- const flushL=()=>{if(list.length){out.push('<ul>'+list.map(x=>'<li>'+inline(x)+'</li>').join('')+'</ul>');list=[]}};
+ const flushL=()=>{if(list.length){const tag=listType||'ul';out.push('<'+tag+'>'+list.map(x=>'<li>'+inline(x)+'</li>').join('')+'</'+tag+'>');list=[];listType=''}};
  for(const raw of lines){const line=raw.trim();if(!line){flushP();flushL();continue}
   if(/^##\s+/.test(line)){flushP();flushL();out.push('<h3>'+inline(line.replace(/^##\s+/,''))+'</h3>')}
-  else if(/^[-*]\s+/.test(line)){flushP();list.push(line.replace(/^[-*]\s+/,''))}
+  else if(/^[-*]\s+/.test(line)){flushP();if(listType!=='ul'){flushL();listType='ul'}list.push(line.replace(/^[-*]\s+/,''))}
+  else if(/^\d+[.)]\s+/.test(line)){flushP();if(listType!=='ol'){flushL();listType='ol'}list.push(line.replace(/^\d+[.)]\s+/,''))}
   else{flushL();paragraph.push(line)}
  }
  flushP();flushL();return '<div class="'+className+'">'+out.join('')+'</div>';

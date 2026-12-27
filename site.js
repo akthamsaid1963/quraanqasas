@@ -48,7 +48,7 @@ async function hydrateQuranPassages(passages){
 }
 async function openStory(id){
  if(!detail)return;
- if(!db){
+ if(!db||id.length<20){
   const s=seedStories.find(x=>x.id===id);
   if(!s)return;
   detail.hidden=false;
@@ -59,13 +59,17 @@ async function openStory(id){
  }
  detail.hidden=false;detail.innerHTML='<p class="detail-loading">'+(language==='ar'?'جارٍ تحميل تفاصيل القصة...':'Loading story details...')+'</p>';
  detail.scrollIntoView({behavior:'smooth',block:'start'});
- const [tr,qr,hr,tf,mr]=await Promise.all([
+ let [tr,qr,hr,tf,mr]=await Promise.all([
   db.from('story_translations').select('language_code,title,summary,body,lessons').eq('story_id',id),
   db.from('quran_passages').select('surah_number,ayah_start,ayah_end,arabic_text,translation_en').eq('story_id',id).order('surah_number').order('ayah_start'),
   db.from('hadith_evidence').select('collection,hadith_number,book_chapter,arabic_text,english_translation,grade,grading_authority,grading_reference,notes,sources(title,author,url)').eq('story_id',id).order('collection'),
   db.from('tafsir_citations').select('scholar,work_title,volume,page,passage_reference,quotation_ar,quotation_en,summary_ar,summary_en,sources(title,author,url)').eq('story_id',id).order('work_title'),
   db.from('media_assets').select('url,alt_ar,alt_en,credit').eq('story_id',id).eq('approved',true).eq('media_type','image')
  ]);
+ if(tf.error&&/summary_(ar|en)|column .* does not exist/i.test(tf.error.message||'')){
+  console.warn('Tafsir summary columns are not installed yet; retrying with the base citation fields.',tf.error);
+  tf=await db.from('tafsir_citations').select('scholar,work_title,volume,page,passage_reference,quotation_ar,quotation_en,sources(title,author,url)').eq('story_id',id).order('work_title');
+ }
  const failure=[tr,qr,hr,tf,mr].find(x=>x.error);
  if(failure){detail.innerHTML='<p class="detail-error">'+(language==='ar'?'تعذر تحميل التفاصيل: ':'Could not load story details: ')+esc(failure.error.message)+'</p>';return}
  const translations=tr.data||[],t=translations.find(x=>x.language_code===language)||translations.find(x=>x.language_code==='ar')||translations[0]||{};

@@ -56,3 +56,55 @@
 .story-cover:after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(13,39,31,.18));pointer-events:none}
 .story-cover img{max-height:430px;min-height:220px}
 @media(max-width:700px){.detail-body{font-size:15px}.detail-body h3{font-size:22px}}
+
+
+/* Visual identity refresh: manuscript-inspired reading environment */
+:root{--g:#123d32;--g2:#1d5847;--gold:#c9a765;--cream:#f4f0e5;--paper:#fffdf7;--ink:#243d33}
+body{
+ background-color:#f3efe4;
+ background-image:
+  radial-gradient(ellipse at 12% 8%,rgba(198,166,99,.13),transparent 30%),
+  radial-gradient(ellipse at 88% 26%,rgba(34,91,69,.08),transparent 34%),
+  repeating-linear-gradient(0deg,rgba(118,99,59,.018) 0,rgba(118,99,59,.018) 1px,transparent 1px,transparent 5px);
+}
+header{background:rgba(255,253,247,.94);backdrop-filter:blur(14px);border-bottom:1px solid #dcd3bd;box-shadow:0 5px 24px rgba(37,53,40,.045)}
+.brand span{display:grid;place-items:center;width:42px;height:42px;border:1px solid #c9a765;border-radius:50%;background:linear-gradient(145deg,#fff9e9,#e9dfc5);font-size:27px}
+.hero{
+ min-height:520px;position:relative;isolation:isolate;
+ background:
+  radial-gradient(ellipse at 78% 50%,rgba(198,166,99,.20),transparent 33%),
+  linear-gradient(118deg,#0d3028 0%,#174b3b 52%,#102f28 100%);
+}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.13;pointer-events:none;
+ background-image:repeating-linear-gradient(45deg,transparent 0 24px,rgba(231,208,155,.32) 25px,transparent 26px 49px),repeating-linear-gradient(-45deg,transparent 0 24px,rgba(231,208,155,.24) 25px,transparent 26px 49px);
+ mask-image:linear-gradient(90deg,transparent,#000 65%);
+}
+.hero-art{width:min(39vw,430px);height:355px;border:5px solid rgba(222,198,142,.5);border-radius:48% 48% 18px 18px;outline:1px solid rgba(255,244,211,.45);outline-offset:8px;box-shadow:0 28px 80px rgba(0,0,0,.32);background:#d8c49a}
+.hero-art img{filter:saturate(.88) contrast(1.05)}
+main{max-width:1180px}
+.heading{position:relative;padding-inline-start:18px;border-inline-start:3px solid var(--gold)}
+.heading h2,main section>h2{letter-spacing:.1px}
+.cards{gap:25px}
+.card{background:var(--paper);border:1px solid #e1d8c4;border-radius:15px;box-shadow:0 8px 26px rgba(48,57,39,.055)}
+.card:hover{box-shadow:0 18px 42px rgba(36,58,43,.13);transform:translateY(-5px)}
+.card-art{height:205px;position:relative;background:linear-gradient(145deg,#e8ddc4,#c8b58c)}
+.card-art:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 55%,rgba(12,40,31,.18))}
+.card-art img{filter:saturate(.9) contrast(1.04)}
+.card-copy{padding:22px 23px 24px}
+.card h3{font-size:27px}
+.card .refs{border-top:1px solid #e8dfce}
+.story-detail{background:var(--paper);border:1px solid #e0d6c1;border-radius:18px;box-shadow:0 22px 60px rgba(33,48,35,.10);padding:clamp(20px,4vw,48px)}
+.story-detail h2{font-size:clamp(32px,4vw,45px);margin:14px 0 8px}
+.story-cover{height:clamp(230px,38vw,440px);border-radius:15px;border:1px solid #d7c7a2;box-shadow:0 14px 35px rgba(29,48,35,.12);background:linear-gradient(135deg,#e9dfc8,#c9b88e)}
+.story-cover img{width:100%;height:100%;max-height:none;min-height:0;object-fit:cover}
+.detail-summary{font-size:17px;padding:17px 20px;background:#f5f0e4;border-inline-start:3px solid var(--gold);border-radius:5px}
+.detail-body{max-width:82ch;font-size:17px;line-height:2.2}
+.detail-body h3,.detail-lessons h3{margin-top:36px;font-size:27px}
+.detail-section{border-top:1px solid #e7decc}
+.evidence-card{background:#faf7ef;border-color:#e8dfcc;border-radius:12px}
+.detail-lessons{background:linear-gradient(145deg,#f8f4e9,#f0eadb);border:1px solid #e4d8bc;border-radius:14px}
+.dark{background:linear-gradient(125deg,#0d3028,#174b3b 65%,#102f28);position:relative;isolation:isolate}
+.dark:after{content:"۞";position:absolute;inset:auto 5% 0 auto;font-size:190px;line-height:1;color:#e4c98d;opacity:.045;pointer-events:none}
+footer{background:#0b2923;border-top:3px solid #b99a5c}
+.gold{box-shadow:0 7px 20px rgba(8,27,21,.2)}
+@media(max-width:700px){.hero{min-height:440px}.hero-art{display:none}.card-art{height:190px}.story-detail{padding:18px 14px}.detail-body{font-size:16px}}
